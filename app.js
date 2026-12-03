@@ -4,7 +4,8 @@ const $=id=>document.getElementById(id), S=window.SIJAGAData;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const BIDANG=["TATA USAHA","TIKKIM","INTELDAKIM","YANVERDOKJAL","INTALTUSKIM"];
 const KONDISI=["Baik","Perlu Pemeliharaan","Dalam Perbaikan","Rusak"];
-const ACCOUNTS={admin:{pass:"sijaga123",name:"Admin",role:"Pengelola BMN",del:true},petugas:{pass:"petugas123",name:"Petugas BMN",role:"Petugas Lapangan",del:false}};
+const ACCOUNTS={admin:{hash:"7013f43e8cfbd52362047de4dfc773e21fc820f0befd2c8f619a63cc460be564",name:"Admin",role:"Pengelola BMN",del:true},petugas:{hash:"2917373bf2a51fbe8cf50b60235f6060c73e4c031e654fe4c60ee8671bd121c5",name:"Petugas BMN",role:"Petugas Lapangan",del:false}};
+async function sha256(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 const DEFAULT_A=[{k:"AST-001",n:"AC Panasonic TU",b:"TATA USAHA",l:"Tata Usaha",c:"Baik",t:"2024",e:"AC ruang TU"},{k:"AST-002",n:"Printer Epson",b:"YANVERDOKJAL",l:"Dokjal",c:"Perlu Pemeliharaan",t:"2023",e:"Printer operasional"}];
 
 let A=S.read("sijaga_assets",null)||DEFAULT_A, R=S.read("sijaga_maintenance",[]), D=S.read("sijaga_damage",[]), H=S.read("sijaga_history",[]);
@@ -19,8 +20,8 @@ function hist(k,b,a,s,e){H.push({w:new Date().toLocaleString("id-ID"),k,b,a,s,e,
 
 /* ---------- Login ---------- */
 function enter(acc){user=acc;$("who").textContent=acc.name;$("userRole").textContent=acc.role;$("login").style.display="none";$("app").style.display="block";render()}
-$("loginForm").onsubmit=e=>{e.preventDefault();const id=$("uid").value.trim().toLowerCase(),acc=ACCOUNTS[id];
- if(acc&&$("pwd").value===acc.pass){sessionStorage.sijagaUser=id;enter(acc)}else alert("ID atau password salah")};
+$("loginForm").onsubmit=async e=>{e.preventDefault();const id=$("uid").value.trim().toLowerCase(),acc=ACCOUNTS[id];
+ if(acc&&await sha256($("pwd").value)===acc.hash){sessionStorage.sijagaUser=id;enter(acc)}else alert("ID atau password salah")};
 function logout(){sessionStorage.removeItem("sijagaUser");location.reload()}
 $("logoutBtn").onclick=logout;
 $("userRole").parentElement.onclick=()=>{if(innerWidth<=760&&confirm("Keluar dari aplikasi?"))logout()};
@@ -71,7 +72,7 @@ function render(){
 /* ---------- Aksi tabel (edit/hapus) ---------- */
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act,v=b.dataset.i;
  if(a==="edit")return editAsset(+v);
- if(!canDel())return alert("Akun Petugas tidak dapat menghapus data. Silakan keluar lalu masuk sebagai admin (admin / sijaga123).");
+ if(!canDel())return alert("Akun Petugas tidak dapat menghapus data. Silakan hubungi Admin.");
  if(a==="del-aset"){const x=A[+v];if(!x||!confirm(`Hapus aset ${x.k||"(tanpa kode)"} - ${x.n||"(tanpa nama)"}?${x.k?"\nData pemeliharaan, kerusakan, dan riwayat terkait juga dihapus.":""}`))return;
   A=A.filter(z=>z!==x);if(x.k){R=R.filter(r=>r.k!==x.k);D=D.filter(d=>d.k!==x.k);H=H.filter(h=>h.k!==x.k)}msg("Aset dihapus")}
  else{const arr={"del-rawat":R,"del-rusak":D,"del-hist":H}[a],i=+v;if(!arr[i]||!confirm(`Hapus data ${arr[i].k}?`))return;arr.splice(i,1);msg("Data dihapus")}
